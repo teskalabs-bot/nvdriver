@@ -90,6 +90,39 @@ extern void nv_rs_nvkms_surface_release_device(u64 file_id, u32 device_handle);
 extern void nv_rs_nvkms_surface_release_file(u64 file_id);
 extern u64 nv_rs_nvkms_surface_pop_reaped_backing(void);
 extern int nv_rs_nvkms_validate_fbcon_disabled_userspace(u64 address, u32 size, u8 device_exists);
+extern int nv_rs_nvkms_validate_set_cursor_image(u64 address, u32 size, u32 device_handle,
+                                                 u32 disp_handle, u32 head);
+extern int nv_rs_nvkms_validate_move_cursor(u64 address, u32 size, u32 device_handle,
+                                            u32 disp_handle, u32 head);
+extern int nv_rs_nvkms_validate_set_lut(u64 address, u32 size, u32 device_handle,
+                                        u32 disp_handle, u32 head);
+extern int nv_rs_nvkms_validate_check_lut_notifier(u64 address, u32 size, u32 device_handle,
+                                                   u32 disp_handle, u32 head);
+extern int nv_rs_nvkms_validate_idle_base_channel(u64 address, u32 size, u32 device_handle,
+                                                  u32 disp_handle, u32 head_mask);
+extern int nv_rs_nvkms_validate_declare_dynamic_dpy_interest(u64 address, u32 size,
+                                                             u32 device_handle, u32 disp_handle,
+                                                             u32 dpy_id);
+extern int nv_rs_nvkms_validate_grant_permissions(u64 address, u32 size, u32 device_handle,
+                                                  s32 fd, u32 perm_type);
+extern int nv_rs_nvkms_validate_acquire_permissions(u64 address, u32 size, u32 device_handle,
+                                                    s32 fd);
+extern int nv_rs_nvkms_validate_revoke_permissions(u64 address, u32 size, u32 device_handle,
+                                                   u32 perm_type);
+extern int nv_rs_nvkms_validate_query_dpy_crc32(u64 address, u32 size, u32 device_handle,
+                                                u32 disp_handle, u32 dpy_id);
+extern int nv_rs_nvkms_validate_join_swap_group(u64 address, u32 size, u32 device_handle,
+                                                u32 swap_group_handle);
+extern int nv_rs_nvkms_validate_leave_swap_group(u64 address, u32 size, u32 device_handle,
+                                                 u32 swap_group_handle);
+extern int nv_rs_nvkms_validate_set_swap_group_clip_list(u64 address, u32 size, u32 device_handle,
+                                                         u32 swap_group_handle, u32 n_clip_rects);
+extern int nv_rs_nvkms_validate_enable_vblank_sync_object(u64 address, u32 size, u32 device_handle,
+                                                          u32 disp_handle, u32 head);
+extern int nv_rs_nvkms_validate_disable_vblank_sync_object(u64 address, u32 size, u32 device_handle,
+                                                           u32 disp_handle, u32 head);
+extern int nv_rs_nvkms_validate_notify_vblank(u64 address, u32 size, u32 device_handle,
+                                              u32 disp_handle, u32 head);
 extern int nv_rs_drm_validate_gem_alloc_nvkms(u8 modeset_enabled, u16 pad0, u32 pad1,
                                               u64 memory_size, u64 page_size,
                                               u64 *out_aligned_size);
@@ -232,6 +265,22 @@ EXPORT_SYMBOL(nv_rs_nvkms_surface_release_device);
 EXPORT_SYMBOL(nv_rs_nvkms_surface_release_file);
 EXPORT_SYMBOL(nv_rs_nvkms_surface_pop_reaped_backing);
 EXPORT_SYMBOL(nv_rs_nvkms_validate_fbcon_disabled_userspace);
+EXPORT_SYMBOL(nv_rs_nvkms_validate_set_cursor_image);
+EXPORT_SYMBOL(nv_rs_nvkms_validate_move_cursor);
+EXPORT_SYMBOL(nv_rs_nvkms_validate_set_lut);
+EXPORT_SYMBOL(nv_rs_nvkms_validate_check_lut_notifier);
+EXPORT_SYMBOL(nv_rs_nvkms_validate_idle_base_channel);
+EXPORT_SYMBOL(nv_rs_nvkms_validate_declare_dynamic_dpy_interest);
+EXPORT_SYMBOL(nv_rs_nvkms_validate_grant_permissions);
+EXPORT_SYMBOL(nv_rs_nvkms_validate_acquire_permissions);
+EXPORT_SYMBOL(nv_rs_nvkms_validate_revoke_permissions);
+EXPORT_SYMBOL(nv_rs_nvkms_validate_query_dpy_crc32);
+EXPORT_SYMBOL(nv_rs_nvkms_validate_join_swap_group);
+EXPORT_SYMBOL(nv_rs_nvkms_validate_leave_swap_group);
+EXPORT_SYMBOL(nv_rs_nvkms_validate_set_swap_group_clip_list);
+EXPORT_SYMBOL(nv_rs_nvkms_validate_enable_vblank_sync_object);
+EXPORT_SYMBOL(nv_rs_nvkms_validate_disable_vblank_sync_object);
+EXPORT_SYMBOL(nv_rs_nvkms_validate_notify_vblank);
 EXPORT_SYMBOL(nv_rs_drm_validate_gem_alloc_nvkms);
 EXPORT_SYMBOL(nv_rs_drm_validate_gem_import_userspace);
 EXPORT_SYMBOL(nv_rs_drm_validate_semsurf_fence_ctx_create);

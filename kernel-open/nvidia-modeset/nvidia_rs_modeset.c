@@ -107,6 +107,39 @@ extern void nv_rs_nvkms_surface_release_device(u64 file_id, u32 device_handle);
 extern void nv_rs_nvkms_surface_release_file(u64 file_id);
 extern u64 nv_rs_nvkms_surface_pop_reaped_backing(void);
 extern int nv_rs_nvkms_validate_fbcon_disabled_userspace(u64 address, u32 size, u8 device_exists);
+extern int nv_rs_nvkms_validate_set_cursor_image(u64 address, u32 size, u32 device_handle,
+						 u32 disp_handle, u32 head);
+extern int nv_rs_nvkms_validate_move_cursor(u64 address, u32 size, u32 device_handle,
+					    u32 disp_handle, u32 head);
+extern int nv_rs_nvkms_validate_set_lut(u64 address, u32 size, u32 device_handle,
+					u32 disp_handle, u32 head);
+extern int nv_rs_nvkms_validate_check_lut_notifier(u64 address, u32 size, u32 device_handle,
+						   u32 disp_handle, u32 head);
+extern int nv_rs_nvkms_validate_idle_base_channel(u64 address, u32 size, u32 device_handle,
+						  u32 disp_handle, u32 head_mask);
+extern int nv_rs_nvkms_validate_declare_dynamic_dpy_interest(u64 address, u32 size,
+							     u32 device_handle, u32 disp_handle,
+							     u32 dpy_id);
+extern int nv_rs_nvkms_validate_grant_permissions(u64 address, u32 size, u32 device_handle,
+						  s32 fd, u32 perm_type);
+extern int nv_rs_nvkms_validate_acquire_permissions(u64 address, u32 size, u32 device_handle,
+						    s32 fd);
+extern int nv_rs_nvkms_validate_revoke_permissions(u64 address, u32 size, u32 device_handle,
+						   u32 perm_type);
+extern int nv_rs_nvkms_validate_query_dpy_crc32(u64 address, u32 size, u32 device_handle,
+						u32 disp_handle, u32 dpy_id);
+extern int nv_rs_nvkms_validate_join_swap_group(u64 address, u32 size, u32 device_handle,
+						u32 swap_group_handle);
+extern int nv_rs_nvkms_validate_leave_swap_group(u64 address, u32 size, u32 device_handle,
+						 u32 swap_group_handle);
+extern int nv_rs_nvkms_validate_set_swap_group_clip_list(u64 address, u32 size, u32 device_handle,
+							 u32 swap_group_handle, u32 n_clip_rects);
+extern int nv_rs_nvkms_validate_enable_vblank_sync_object(u64 address, u32 size, u32 device_handle,
+							  u32 disp_handle, u32 head);
+extern int nv_rs_nvkms_validate_disable_vblank_sync_object(u64 address, u32 size, u32 device_handle,
+							   u32 disp_handle, u32 head);
+extern int nv_rs_nvkms_validate_notify_vblank(u64 address, u32 size, u32 device_handle,
+					      u32 disp_handle, u32 head);
 
 static bool virtual_display = true;
 module_param(virtual_display, bool, 0444);
@@ -2310,7 +2343,12 @@ struct nv_rs_kms_ioctl_params {
 #define NV_RS_KMS_CMD_ALLOC_DEVICE                 0u
 #define NV_RS_KMS_CMD_FREE_DEVICE                  1u
 #define NV_RS_KMS_CMD_QUERY_DISP                   2u
+#define NV_RS_KMS_CMD_SET_CURSOR_IMAGE             10u
+#define NV_RS_KMS_CMD_MOVE_CURSOR                  11u
+#define NV_RS_KMS_CMD_SET_LUT                      12u
 #define NV_RS_KMS_CMD_CHECK_LUT_NOTIFIER           13u
+#define NV_RS_KMS_CMD_IDLE_BASE_CHANNEL            14u
+#define NV_RS_KMS_CMD_DECLARE_DYNAMIC_DPY_INTEREST 16u
 #define NV_RS_KMS_CMD_REGISTER_SURFACE             17u
 #define NV_RS_KMS_CMD_UNREGISTER_SURFACE           18u
 #define NV_RS_KMS_CMD_GRANT_SURFACE                19u
@@ -2322,8 +2360,18 @@ struct nv_rs_kms_ioctl_params {
 #define NV_RS_KMS_CMD_CLEAR_UNICAST_EVENT          34u
 #define NV_RS_KMS_CMD_GRAB_OWNERSHIP               38u
 #define NV_RS_KMS_CMD_RELEASE_OWNERSHIP            39u
+#define NV_RS_KMS_CMD_GRANT_PERMISSIONS            40u
+#define NV_RS_KMS_CMD_ACQUIRE_PERMISSIONS          41u
+#define NV_RS_KMS_CMD_REVOKE_PERMISSIONS           42u
+#define NV_RS_KMS_CMD_QUERY_DPY_CRC32              43u
 #define NV_RS_KMS_CMD_ALLOC_SWAP_GROUP             46u
 #define NV_RS_KMS_CMD_FREE_SWAP_GROUP              47u
+#define NV_RS_KMS_CMD_JOIN_SWAP_GROUP              48u
+#define NV_RS_KMS_CMD_LEAVE_SWAP_GROUP             49u
+#define NV_RS_KMS_CMD_SET_SWAP_GROUP_CLIP_LIST     50u
+#define NV_RS_KMS_CMD_ENABLE_VBLANK_SYNC_OBJECT    56u
+#define NV_RS_KMS_CMD_DISABLE_VBLANK_SYNC_OBJECT   57u
+#define NV_RS_KMS_CMD_NOTIFY_VBLANK                58u
 #define NV_RS_KMS_CMD_FRAMEBUFFER_CONSOLE_DISABLED 65u
 #define NV_RS_KMS_CMD_MAX                          66u
 #define NV_RS_KMS_VERSION_LEN                      32u
@@ -3232,6 +3280,385 @@ static long nv_rs_modeset_free_swap_group(struct nv_rs_modeset_file *f,
 	return 0;
 }
 
+static bool nv_rs_modeset_has_device(struct nv_rs_modeset_file *f, u32 device_handle)
+{
+	bool found;
+
+	mutex_lock(&f->lock);
+	found = nv_rs_modeset_find_device_locked(f, device_handle) != NULL;
+	mutex_unlock(&f->lock);
+	return found;
+}
+
+static bool nv_rs_modeset_has_swap_group(struct nv_rs_modeset_file *f,
+					 u32 device_handle, u32 swap_group_handle)
+{
+	u32 i;
+	bool found = false;
+
+	mutex_lock(&f->lock);
+	if (nv_rs_modeset_find_device_locked(f, device_handle)) {
+		for (i = 0; i < NV_RS_KMS_MAX_SWAP_GROUPS_PER_FILE; i++) {
+			if (f->swap_groups[i].in_use &&
+			    f->swap_groups[i].device_handle == device_handle &&
+			    f->swap_groups[i].swap_group_handle == swap_group_handle) {
+				found = true;
+				break;
+			}
+		}
+	}
+	mutex_unlock(&f->lock);
+	return found;
+}
+
+static long nv_rs_modeset_set_cursor_image(struct nv_rs_modeset_file *f,
+					   const struct nv_rs_kms_ioctl_params *p)
+{
+	u32 req[3] = { 0, 0, 0 }; /* deviceHandle, dispHandle, head */
+	u32 zero = 0;
+	int rc;
+
+	if (!p->address || p->size != 52u)
+		return -EINVAL;
+	if (copy_from_user(req, (const void __user *)(uintptr_t)p->address, sizeof(req)))
+		return -EFAULT;
+	rc = nv_rs_nvkms_validate_set_cursor_image(p->address, p->size, req[0], req[1], req[2]);
+	if (rc)
+		return rc;
+	if (!nv_rs_modeset_has_device(f, req[0]))
+		return -EINVAL;
+	if (copy_to_user((u8 __user *)(uintptr_t)p->address + 48u, &zero, sizeof(zero)))
+		return -EFAULT;
+	return 0;
+}
+
+static long nv_rs_modeset_move_cursor(struct nv_rs_modeset_file *f,
+				      const struct nv_rs_kms_ioctl_params *p)
+{
+	u32 req[3] = { 0, 0, 0 };
+	u32 zero = 0;
+	int rc;
+
+	if (!p->address || p->size != 20u)
+		return -EINVAL;
+	if (copy_from_user(req, (const void __user *)(uintptr_t)p->address, sizeof(req)))
+		return -EFAULT;
+	rc = nv_rs_nvkms_validate_move_cursor(p->address, p->size, req[0], req[1], req[2]);
+	if (rc)
+		return rc;
+	if (!nv_rs_modeset_has_device(f, req[0]))
+		return -EINVAL;
+	if (copy_to_user((u8 __user *)(uintptr_t)p->address + 16u, &zero, sizeof(zero)))
+		return -EFAULT;
+	return 0;
+}
+
+static long nv_rs_modeset_set_lut(struct nv_rs_modeset_file *f,
+				  const struct nv_rs_kms_ioctl_params *p)
+{
+	u32 req[3] = { 0, 0, 0 };
+	u32 zero = 0;
+	int rc;
+
+	if (!p->address || p->size != 72u)
+		return -EINVAL;
+	if (copy_from_user(req, (const void __user *)(uintptr_t)p->address, sizeof(req)))
+		return -EFAULT;
+	rc = nv_rs_nvkms_validate_set_lut(p->address, p->size, req[0], req[1], req[2]);
+	if (rc)
+		return rc;
+	if (!nv_rs_modeset_has_device(f, req[0]))
+		return -EINVAL;
+	if (copy_to_user((u8 __user *)(uintptr_t)p->address + 68u, &zero, sizeof(zero)))
+		return -EFAULT;
+	return 0;
+}
+
+static long nv_rs_modeset_check_lut_notifier(struct nv_rs_modeset_file *f,
+					     const struct nv_rs_kms_ioctl_params *p)
+{
+	u32 req[3] = { 0, 0, 0 };
+	u32 complete = 1;
+	int rc;
+
+	if (!p->address || p->size != 20u)
+		return -EINVAL;
+	if (copy_from_user(req, (const void __user *)(uintptr_t)p->address, sizeof(req)))
+		return -EFAULT;
+	rc = nv_rs_nvkms_validate_check_lut_notifier(p->address, p->size, req[0], req[1], req[2]);
+	if (rc)
+		return rc;
+	if (!nv_rs_modeset_has_device(f, req[0]))
+		return -EINVAL;
+	if (copy_to_user((u8 __user *)(uintptr_t)p->address + 16u, &complete, sizeof(complete)))
+		return -EFAULT;
+	return 0;
+}
+
+static long nv_rs_modeset_idle_base_channel(struct nv_rs_modeset_file *f,
+					    const struct nv_rs_kms_ioctl_params *p)
+{
+	u32 req[3] = { 0, 0, 0 }; /* deviceHandle, dispHandle, headMask */
+	u32 zero = 0;
+	int rc;
+
+	if (!p->address || p->size != 36u)
+		return -EINVAL;
+	if (copy_from_user(req, (const void __user *)(uintptr_t)p->address, sizeof(req)))
+		return -EFAULT;
+	rc = nv_rs_nvkms_validate_idle_base_channel(p->address, p->size, req[0], req[1], req[2]);
+	if (rc)
+		return rc;
+	if (!nv_rs_modeset_has_device(f, req[0]))
+		return -EINVAL;
+	if (copy_to_user((u8 __user *)(uintptr_t)p->address + 32u, &zero, sizeof(zero)))
+		return -EFAULT;
+	return 0;
+}
+
+static long nv_rs_modeset_declare_dynamic_dpy_interest(struct nv_rs_modeset_file *f,
+						       const struct nv_rs_kms_ioctl_params *p)
+{
+	u32 req[4] = { 0, 0, 0, 0 }; /* deviceHandle, dispHandle, dpyId, interest */
+	u32 zero = 0;
+	int rc;
+
+	if (!p->address || p->size != 20u)
+		return -EINVAL;
+	if (copy_from_user(req, (const void __user *)(uintptr_t)p->address, sizeof(req)))
+		return -EFAULT;
+	rc = nv_rs_nvkms_validate_declare_dynamic_dpy_interest(p->address, p->size,
+							       req[0], req[1], req[2]);
+	if (rc)
+		return rc;
+	if (!nv_rs_modeset_has_device(f, req[0]))
+		return -EINVAL;
+	if (copy_to_user((u8 __user *)(uintptr_t)p->address + 16u, &zero, sizeof(zero)))
+		return -EFAULT;
+	return 0;
+}
+
+static long nv_rs_modeset_grant_permissions(struct nv_rs_modeset_file *f,
+					    const struct nv_rs_kms_ioctl_params *p)
+{
+	u32 req[3] = { 0, 0, 0 }; /* fd (s32), deviceHandle, permType */
+	struct file *filp;
+	u32 zero = 0;
+	int rc;
+
+	if (!p->address || p->size != 144u)
+		return -EINVAL;
+	if (copy_from_user(req, (const void __user *)(uintptr_t)p->address, sizeof(req)))
+		return -EFAULT;
+	rc = nv_rs_nvkms_validate_grant_permissions(p->address, p->size, req[1], (s32)req[0],
+						    req[2]);
+	if (rc)
+		return rc;
+	if (!nv_rs_modeset_has_device(f, req[1]))
+		return -EINVAL;
+	filp = fget((s32)req[0]);
+	if (!filp)
+		return -EBADF;
+	fput(filp);
+	if (copy_to_user((u8 __user *)(uintptr_t)p->address + 140u, &zero, sizeof(zero)))
+		return -EFAULT;
+	return 0;
+}
+
+static long nv_rs_modeset_acquire_permissions(struct nv_rs_modeset_file *f,
+					      const struct nv_rs_kms_ioctl_params *p)
+{
+	u32 req[2] = { 0, 0 }; /* fd (s32), deviceHandle */
+	struct file *filp;
+	u32 zero = 0;
+	int rc;
+
+	if (!p->address || p->size != 140u)
+		return -EINVAL;
+	if (copy_from_user(req, (const void __user *)(uintptr_t)p->address, sizeof(req)))
+		return -EFAULT;
+	rc = nv_rs_nvkms_validate_acquire_permissions(p->address, p->size, req[1], (s32)req[0]);
+	if (rc)
+		return rc;
+	if (!nv_rs_modeset_has_device(f, req[1]))
+		return -EINVAL;
+	filp = fget((s32)req[0]);
+	if (!filp)
+		return -EBADF;
+	fput(filp);
+	if (copy_to_user((u8 __user *)(uintptr_t)p->address + 136u, &zero, sizeof(zero)))
+		return -EFAULT;
+	return 0;
+}
+
+static long nv_rs_modeset_revoke_permissions(struct nv_rs_modeset_file *f,
+					     const struct nv_rs_kms_ioctl_params *p)
+{
+	u32 req[2] = { 0, 0 }; /* deviceHandle, permType */
+	u32 zero = 0;
+	int rc;
+
+	if (!p->address || p->size != 144u)
+		return -EINVAL;
+	if (copy_from_user(req, (const void __user *)(uintptr_t)p->address, sizeof(req)))
+		return -EFAULT;
+	rc = nv_rs_nvkms_validate_revoke_permissions(p->address, p->size, req[0], req[1]);
+	if (rc)
+		return rc;
+	if (!nv_rs_modeset_has_device(f, req[0]))
+		return -EINVAL;
+	if (copy_to_user((u8 __user *)(uintptr_t)p->address + 140u, &zero, sizeof(zero)))
+		return -EFAULT;
+	return 0;
+}
+
+static long nv_rs_modeset_query_dpy_crc32(struct nv_rs_modeset_file *f,
+					  const struct nv_rs_kms_ioctl_params *p)
+{
+	u32 req[3] = { 0, 0, 0 }; /* deviceHandle, dispHandle, dpyId */
+	u32 reply[5] = { 0, 0, 0, 0, 0 };
+	int rc;
+
+	if (!p->address || p->size != 36u)
+		return -EINVAL;
+	if (copy_from_user(req, (const void __user *)(uintptr_t)p->address, sizeof(req)))
+		return -EFAULT;
+	rc = nv_rs_nvkms_validate_query_dpy_crc32(p->address, p->size, req[0], req[1], req[2]);
+	if (rc)
+		return rc;
+	if (!nv_rs_modeset_has_device(f, req[0]))
+		return -EINVAL;
+	if (copy_to_user((u8 __user *)(uintptr_t)p->address + 16u, reply, sizeof(reply)))
+		return -EFAULT;
+	return 0;
+}
+
+static long nv_rs_modeset_join_swap_group(struct nv_rs_modeset_file *f,
+					  const struct nv_rs_kms_ioctl_params *p)
+{
+	u32 req[2] = { 0, 0 }; /* deviceHandle, swapGroupHandle */
+	u32 zero = 0;
+	int rc;
+
+	if (!p->address || p->size != 2568u)
+		return -EINVAL;
+	if (copy_from_user(req, (const void __user *)(uintptr_t)p->address, sizeof(req)))
+		return -EFAULT;
+	rc = nv_rs_nvkms_validate_join_swap_group(p->address, p->size, req[0], req[1]);
+	if (rc)
+		return rc;
+	if (!nv_rs_modeset_has_swap_group(f, req[0], req[1]))
+		return -EINVAL;
+	if (copy_to_user((u8 __user *)(uintptr_t)p->address + 2564u, &zero, sizeof(zero)))
+		return -EFAULT;
+	return 0;
+}
+
+static long nv_rs_modeset_leave_swap_group(struct nv_rs_modeset_file *f,
+					   const struct nv_rs_kms_ioctl_params *p)
+{
+	u32 req[2] = { 0, 0 };
+	u32 zero = 0;
+	int rc;
+
+	if (!p->address || p->size != 1032u)
+		return -EINVAL;
+	if (copy_from_user(req, (const void __user *)(uintptr_t)p->address, sizeof(req)))
+		return -EFAULT;
+	rc = nv_rs_nvkms_validate_leave_swap_group(p->address, p->size, req[0], req[1]);
+	if (rc)
+		return rc;
+	if (!nv_rs_modeset_has_swap_group(f, req[0], req[1]))
+		return -EINVAL;
+	if (copy_to_user((u8 __user *)(uintptr_t)p->address + 1028u, &zero, sizeof(zero)))
+		return -EFAULT;
+	return 0;
+}
+
+static long nv_rs_modeset_set_swap_group_clip_list(struct nv_rs_modeset_file *f,
+						   const struct nv_rs_kms_ioctl_params *p)
+{
+	u32 req[3] = { 0, 0, 0 }; /* deviceHandle, swapGroupHandle, nClipRects */
+	u32 zero = 0;
+	int rc;
+
+	if (!p->address || p->size != 32u)
+		return -EINVAL;
+	if (copy_from_user(req, (const void __user *)(uintptr_t)p->address, sizeof(req)))
+		return -EFAULT;
+	rc = nv_rs_nvkms_validate_set_swap_group_clip_list(p->address, p->size,
+							   req[0], req[1], req[2]);
+	if (rc)
+		return rc;
+	if (!nv_rs_modeset_has_swap_group(f, req[0], req[1]))
+		return -EINVAL;
+	if (copy_to_user((u8 __user *)(uintptr_t)p->address + 28u, &zero, sizeof(zero)))
+		return -EFAULT;
+	return 0;
+}
+
+static long nv_rs_modeset_enable_vblank_sync_object(struct nv_rs_modeset_file *f,
+						    const struct nv_rs_kms_ioctl_params *p)
+{
+	u32 req[3] = { 0, 0, 0 }; /* deviceHandle, dispHandle, head */
+	int rc;
+
+	if (!p->address || p->size != 12u)
+		return -EINVAL;
+	if (copy_from_user(req, (const void __user *)(uintptr_t)p->address, sizeof(req)))
+		return -EFAULT;
+	rc = nv_rs_nvkms_validate_enable_vblank_sync_object(p->address, p->size,
+							    req[0], req[1], req[2]);
+	if (rc)
+		return rc;
+	if (!nv_rs_modeset_has_device(f, req[0]))
+		return -EINVAL;
+	return 0;
+}
+
+static long nv_rs_modeset_disable_vblank_sync_object(struct nv_rs_modeset_file *f,
+						     const struct nv_rs_kms_ioctl_params *p)
+{
+	u32 req[3] = { 0, 0, 0 };
+	u32 zero = 0;
+	int rc;
+
+	if (!p->address || p->size != 20u)
+		return -EINVAL;
+	if (copy_from_user(req, (const void __user *)(uintptr_t)p->address, sizeof(req)))
+		return -EFAULT;
+	rc = nv_rs_nvkms_validate_disable_vblank_sync_object(p->address, p->size,
+							     req[0], req[1], req[2]);
+	if (rc)
+		return rc;
+	if (!nv_rs_modeset_has_device(f, req[0]))
+		return -EINVAL;
+	if (copy_to_user((u8 __user *)(uintptr_t)p->address + 16u, &zero, sizeof(zero)))
+		return -EFAULT;
+	return 0;
+}
+
+static long nv_rs_modeset_notify_vblank(struct nv_rs_modeset_file *f,
+					const struct nv_rs_kms_ioctl_params *p)
+{
+	u32 req[3] = { 0, 0, 0 };
+	u32 zero = 0;
+	int rc;
+
+	if (!p->address || p->size != 20u)
+		return -EINVAL;
+	if (copy_from_user(req, (const void __user *)(uintptr_t)p->address, sizeof(req)))
+		return -EFAULT;
+	rc = nv_rs_nvkms_validate_notify_vblank(p->address, p->size, req[0], req[1], req[2]);
+	if (rc)
+		return rc;
+	if (!nv_rs_modeset_has_device(f, req[0]))
+		return -EINVAL;
+	if (copy_to_user((u8 __user *)(uintptr_t)p->address + 16u, &zero, sizeof(zero)))
+		return -EFAULT;
+	return 0;
+}
+
 static long nv_rs_modeset_headless_disp_cmd(struct nv_rs_modeset_file *f,
 					    const struct nv_rs_kms_ioctl_params *p)
 {
@@ -3278,6 +3705,18 @@ static long nv_rs_modeset_ioctl(struct file *file, unsigned int cmd,
 		return nv_rs_modeset_free_device(f, &p);
 	case NV_RS_KMS_CMD_QUERY_DISP:
 		return nv_rs_modeset_query_disp(f, &p);
+	case NV_RS_KMS_CMD_SET_CURSOR_IMAGE:
+		return nv_rs_modeset_set_cursor_image(f, &p);
+	case NV_RS_KMS_CMD_MOVE_CURSOR:
+		return nv_rs_modeset_move_cursor(f, &p);
+	case NV_RS_KMS_CMD_SET_LUT:
+		return nv_rs_modeset_set_lut(f, &p);
+	case NV_RS_KMS_CMD_CHECK_LUT_NOTIFIER:
+		return nv_rs_modeset_check_lut_notifier(f, &p);
+	case NV_RS_KMS_CMD_IDLE_BASE_CHANNEL:
+		return nv_rs_modeset_idle_base_channel(f, &p);
+	case NV_RS_KMS_CMD_DECLARE_DYNAMIC_DPY_INTEREST:
+		return nv_rs_modeset_declare_dynamic_dpy_interest(f, &p);
 	case NV_RS_KMS_CMD_QUERY_FRAMELOCK:
 		return nv_rs_modeset_query_framelock(&p);
 	case NV_RS_KMS_CMD_REGISTER_SURFACE:
@@ -3302,10 +3741,30 @@ static long nv_rs_modeset_ioctl(struct file *file, unsigned int cmd,
 		return nv_rs_modeset_ownership(f, &p, true);
 	case NV_RS_KMS_CMD_RELEASE_OWNERSHIP:
 		return nv_rs_modeset_ownership(f, &p, false);
+	case NV_RS_KMS_CMD_GRANT_PERMISSIONS:
+		return nv_rs_modeset_grant_permissions(f, &p);
+	case NV_RS_KMS_CMD_ACQUIRE_PERMISSIONS:
+		return nv_rs_modeset_acquire_permissions(f, &p);
+	case NV_RS_KMS_CMD_REVOKE_PERMISSIONS:
+		return nv_rs_modeset_revoke_permissions(f, &p);
+	case NV_RS_KMS_CMD_QUERY_DPY_CRC32:
+		return nv_rs_modeset_query_dpy_crc32(f, &p);
 	case NV_RS_KMS_CMD_ALLOC_SWAP_GROUP:
 		return nv_rs_modeset_alloc_swap_group(f, &p);
 	case NV_RS_KMS_CMD_FREE_SWAP_GROUP:
 		return nv_rs_modeset_free_swap_group(f, &p);
+	case NV_RS_KMS_CMD_JOIN_SWAP_GROUP:
+		return nv_rs_modeset_join_swap_group(f, &p);
+	case NV_RS_KMS_CMD_LEAVE_SWAP_GROUP:
+		return nv_rs_modeset_leave_swap_group(f, &p);
+	case NV_RS_KMS_CMD_SET_SWAP_GROUP_CLIP_LIST:
+		return nv_rs_modeset_set_swap_group_clip_list(f, &p);
+	case NV_RS_KMS_CMD_ENABLE_VBLANK_SYNC_OBJECT:
+		return nv_rs_modeset_enable_vblank_sync_object(f, &p);
+	case NV_RS_KMS_CMD_DISABLE_VBLANK_SYNC_OBJECT:
+		return nv_rs_modeset_disable_vblank_sync_object(f, &p);
+	case NV_RS_KMS_CMD_NOTIFY_VBLANK:
+		return nv_rs_modeset_notify_vblank(f, &p);
 	default:
 		return nv_rs_modeset_headless_disp_cmd(f, &p);
 	}

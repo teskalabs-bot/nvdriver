@@ -1506,6 +1506,452 @@ pub extern "C" fn nv_rs_nvkms_validate_notify_vblank(
         .map_or_else(|e| e, |()| 0)
 }
 
+#[unsafe(no_mangle)]
+pub extern "C" fn nv_rs_nvkms_validate_query_connector_static_data(
+    address: u64,
+    size: u32,
+    device_handle: u32,
+    disp_handle: u32,
+    connector_handle: u32,
+) -> i32 {
+    nv_rs_core::nvkms::validate_query_connector_static_data(
+        address,
+        size,
+        device_handle,
+        disp_handle,
+        connector_handle,
+    )
+    .map_or_else(|e| e, |()| 0)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn nv_rs_nvkms_validate_query_connector_dynamic_data(
+    address: u64,
+    size: u32,
+    device_handle: u32,
+    disp_handle: u32,
+    connector_handle: u32,
+) -> i32 {
+    nv_rs_core::nvkms::validate_query_connector_dynamic_data(
+        address,
+        size,
+        device_handle,
+        disp_handle,
+        connector_handle,
+    )
+    .map_or_else(|e| e, |()| 0)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn nv_rs_nvkms_validate_query_dpy_static_data(
+    address: u64,
+    size: u32,
+    device_handle: u32,
+    disp_handle: u32,
+    dpy_id: u32,
+) -> i32 {
+    nv_rs_core::nvkms::validate_query_dpy_static_data(
+        address,
+        size,
+        device_handle,
+        disp_handle,
+        dpy_id,
+    )
+    .map_or_else(|e| e, |()| 0)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn nv_rs_nvkms_validate_query_dpy_dynamic_data(
+    address: u64,
+    size: u32,
+    device_handle: u32,
+    disp_handle: u32,
+    dpy_id: u32,
+) -> i32 {
+    nv_rs_core::nvkms::validate_query_dpy_dynamic_data(
+        address,
+        size,
+        device_handle,
+        disp_handle,
+        dpy_id,
+    )
+    .map_or_else(|e| e, |()| 0)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn nv_rs_nvkms_validate_mode_index(
+    address: u64,
+    size: u32,
+    device_handle: u32,
+    disp_handle: u32,
+    dpy_id: u32,
+) -> i32 {
+    nv_rs_core::nvkms::validate_mode_index(address, size, device_handle, disp_handle, dpy_id)
+        .map_or_else(|e| e, |()| 0)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn nv_rs_nvkms_validate_mode(
+    address: u64,
+    size: u32,
+    device_handle: u32,
+    disp_handle: u32,
+    dpy_id: u32,
+) -> i32 {
+    nv_rs_core::nvkms::validate_mode(address, size, device_handle, disp_handle, dpy_id)
+        .map_or_else(|e| e, |()| 0)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn nv_rs_nvkms_validate_set_mode(
+    address: u64,
+    size: u32,
+    device_handle: u32,
+    requested_disps_bitmask: u32,
+) -> i32 {
+    nv_rs_core::nvkms::validate_set_mode(address, size, device_handle, requested_disps_bitmask)
+        .map_or_else(|e| e, |()| 0)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn nv_rs_nvkms_validate_flip(
+    address: u64,
+    size: u32,
+    device_handle: u32,
+    disp_handle: u32,
+) -> i32 {
+    nv_rs_core::nvkms::validate_flip(address, size, device_handle, disp_handle)
+        .map_or_else(|e| e, |()| 0)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn nv_rs_nvkms_validate_set_dpy_attribute(
+    address: u64,
+    size: u32,
+    device_handle: u32,
+    disp_handle: u32,
+    dpy_id: u32,
+) -> i32 {
+    nv_rs_core::nvkms::validate_set_dpy_attribute(address, size, device_handle, disp_handle, dpy_id)
+        .map_or_else(|e| e, |()| 0)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn nv_rs_nvkms_validate_get_dpy_attribute(
+    address: u64,
+    size: u32,
+    device_handle: u32,
+    disp_handle: u32,
+    dpy_id: u32,
+) -> i32 {
+    nv_rs_core::nvkms::validate_get_dpy_attribute(address, size, device_handle, disp_handle, dpy_id)
+        .map_or_else(|e| e, |()| 0)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn nv_rs_nvkms_validate_get_dpy_attribute_valid_values(
+    address: u64,
+    size: u32,
+    device_handle: u32,
+    disp_handle: u32,
+    dpy_id: u32,
+) -> i32 {
+    nv_rs_core::nvkms::validate_get_dpy_attribute_valid_values(
+        address,
+        size,
+        device_handle,
+        disp_handle,
+        dpy_id,
+    )
+    .map_or_else(|e| e, |()| 0)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn nv_rs_nvkms_validate_set_disp_attribute(
+    address: u64,
+    size: u32,
+    device_handle: u32,
+    disp_handle: u32,
+) -> i32 {
+    nv_rs_core::nvkms::validate_set_disp_attribute(address, size, device_handle, disp_handle)
+        .map_or_else(|e| e, |()| 0)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn nv_rs_nvkms_validate_get_disp_attribute(
+    address: u64,
+    size: u32,
+    device_handle: u32,
+    disp_handle: u32,
+) -> i32 {
+    nv_rs_core::nvkms::validate_get_disp_attribute(address, size, device_handle, disp_handle)
+        .map_or_else(|e| e, |()| 0)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn nv_rs_nvkms_validate_get_disp_attribute_valid_values(
+    address: u64,
+    size: u32,
+    device_handle: u32,
+    disp_handle: u32,
+) -> i32 {
+    nv_rs_core::nvkms::validate_get_disp_attribute_valid_values(
+        address,
+        size,
+        device_handle,
+        disp_handle,
+    )
+    .map_or_else(|e| e, |()| 0)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn nv_rs_nvkms_validate_set_framelock_attribute(
+    address: u64,
+    size: u32,
+    framelock_handle: u32,
+) -> i32 {
+    nv_rs_core::nvkms::validate_set_framelock_attribute(address, size, framelock_handle)
+        .map_or_else(|e| e, |()| 0)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn nv_rs_nvkms_validate_get_framelock_attribute(
+    address: u64,
+    size: u32,
+    framelock_handle: u32,
+) -> i32 {
+    nv_rs_core::nvkms::validate_get_framelock_attribute(address, size, framelock_handle)
+        .map_or_else(|e| e, |()| 0)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn nv_rs_nvkms_validate_get_framelock_attribute_valid_values(
+    address: u64,
+    size: u32,
+    framelock_handle: u32,
+) -> i32 {
+    nv_rs_core::nvkms::validate_get_framelock_attribute_valid_values(
+        address,
+        size,
+        framelock_handle,
+    )
+    .map_or_else(|e| e, |()| 0)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn nv_rs_nvkms_validate_clear_unicast_event(
+    address: u64,
+    size: u32,
+    event_fd: i32,
+) -> i32 {
+    nv_rs_core::nvkms::validate_clear_unicast_event(address, size, event_fd)
+        .map_or_else(|e| e, |()| 0)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn nv_rs_nvkms_validate_get_3dvision_dongle_param_bytes(
+    address: u64,
+    size: u32,
+    device_handle: u32,
+    disp_handle: u32,
+) -> i32 {
+    nv_rs_core::nvkms::validate_get_3dvision_dongle_param_bytes(
+        address,
+        size,
+        device_handle,
+        disp_handle,
+    )
+    .map_or_else(|e| e, |()| 0)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn nv_rs_nvkms_validate_set_3dvision_aegis_params(
+    address: u64,
+    size: u32,
+    device_handle: u32,
+    disp_handle: u32,
+) -> i32 {
+    nv_rs_core::nvkms::validate_set_3dvision_aegis_params(address, size, device_handle, disp_handle)
+        .map_or_else(|e| e, |()| 0)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn nv_rs_nvkms_validate_set_layer_position(
+    address: u64,
+    size: u32,
+    device_handle: u32,
+    disp_handle: u32,
+    head: u32,
+) -> i32 {
+    nv_rs_core::nvkms::validate_set_layer_position(address, size, device_handle, disp_handle, head)
+        .map_or_else(|e| e, |()| 0)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn nv_rs_nvkms_validate_register_deferred_request_fifo(
+    address: u64,
+    size: u32,
+    device_handle: u32,
+    surface_handle: u32,
+) -> i32 {
+    nv_rs_core::nvkms::validate_register_deferred_request_fifo(
+        address,
+        size,
+        device_handle,
+        surface_handle,
+    )
+    .map_or_else(|e| e, |()| 0)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn nv_rs_nvkms_validate_unregister_deferred_request_fifo(
+    address: u64,
+    size: u32,
+    device_handle: u32,
+    fifo_handle: u32,
+) -> i32 {
+    nv_rs_core::nvkms::validate_unregister_deferred_request_fifo(
+        address,
+        size,
+        device_handle,
+        fifo_handle,
+    )
+    .map_or_else(|e| e, |()| 0)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn nv_rs_nvkms_validate_grant_swap_group(
+    address: u64,
+    size: u32,
+    device_handle: u32,
+    swap_group_handle: u32,
+    fd: i32,
+) -> i32 {
+    nv_rs_core::nvkms::validate_grant_swap_group(address, size, device_handle, swap_group_handle, fd)
+        .map_or_else(|e| e, |()| 0)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn nv_rs_nvkms_validate_acquire_swap_group(
+    address: u64,
+    size: u32,
+    device_handle: u32,
+    fd: i32,
+) -> i32 {
+    nv_rs_core::nvkms::validate_acquire_swap_group(address, size, device_handle, fd)
+        .map_or_else(|e| e, |()| 0)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn nv_rs_nvkms_validate_release_swap_group(
+    address: u64,
+    size: u32,
+    device_handle: u32,
+    swap_group_handle: u32,
+) -> i32 {
+    nv_rs_core::nvkms::validate_release_swap_group(address, size, device_handle, swap_group_handle)
+        .map_or_else(|e| e, |()| 0)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn nv_rs_nvkms_validate_switch_mux(
+    address: u64,
+    size: u32,
+    device_handle: u32,
+    disp_handle: u32,
+) -> i32 {
+    nv_rs_core::nvkms::validate_switch_mux(address, size, device_handle, disp_handle)
+        .map_or_else(|e| e, |()| 0)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn nv_rs_nvkms_validate_get_mux_state(
+    address: u64,
+    size: u32,
+    device_handle: u32,
+    disp_handle: u32,
+) -> i32 {
+    nv_rs_core::nvkms::validate_get_mux_state(address, size, device_handle, disp_handle)
+        .map_or_else(|e| e, |()| 0)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn nv_rs_nvkms_validate_set_fliplock_group(
+    address: u64,
+    size: u32,
+    device_handle: u32,
+    disp_handle: u32,
+    head: u32,
+) -> i32 {
+    nv_rs_core::nvkms::validate_set_fliplock_group(address, size, device_handle, disp_handle, head)
+        .map_or_else(|e| e, |()| 0)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn nv_rs_nvkms_validate_enable_vblank_sem_control(
+    address: u64,
+    size: u32,
+    device_handle: u32,
+    disp_handle: u32,
+    head: u32,
+) -> i32 {
+    nv_rs_core::nvkms::validate_enable_vblank_sem_control(
+        address,
+        size,
+        device_handle,
+        disp_handle,
+        head,
+    )
+    .map_or_else(|e| e, |()| 0)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn nv_rs_nvkms_validate_disable_vblank_sem_control(
+    address: u64,
+    size: u32,
+    device_handle: u32,
+    disp_handle: u32,
+    head: u32,
+) -> i32 {
+    nv_rs_core::nvkms::validate_disable_vblank_sem_control(
+        address,
+        size,
+        device_handle,
+        disp_handle,
+        head,
+    )
+    .map_or_else(|e| e, |()| 0)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn nv_rs_nvkms_validate_accel_vblank_sem_controls(
+    address: u64,
+    size: u32,
+    device_handle: u32,
+    disp_handle: u32,
+) -> i32 {
+    nv_rs_core::nvkms::validate_accel_vblank_sem_controls(address, size, device_handle, disp_handle)
+        .map_or_else(|e| e, |()| 0)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn nv_rs_nvkms_validate_580_cmd_63(
+    address: u64,
+    size: u32,
+    device_handle: u32,
+) -> i32 {
+    nv_rs_core::nvkms::validate_580_cmd_63(address, size, device_handle).map_or_else(|e| e, |()| 0)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn nv_rs_nvkms_validate_580_cmd_64(
+    address: u64,
+    size: u32,
+    device_handle: u32,
+) -> i32 {
+    nv_rs_core::nvkms::validate_580_cmd_64(address, size, device_handle).map_or_else(|e| e, |()| 0)
+}
+
 /// FFI entry point for `nvidia_rs_modeset.ko`: validates `NVKMS_IOCTL_QUERY_FRAMELOCK`.
 #[unsafe(no_mangle)]
 pub extern "C" fn nv_rs_nvkms_validate_query_framelock(

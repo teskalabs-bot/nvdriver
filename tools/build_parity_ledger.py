@@ -570,84 +570,49 @@ def audit_nvkms(stock_dir: pathlib.Path, open_gpu_root: pathlib.Path) -> list[di
     else:
         for m_sz in re.finditer(r"\[(\d+)\]\s*=\s*(\d+),", our_ms):
             our_sizes[int(m_sz.group(1))] = int(m_sz.group(2))
+    # Map each static C handler name to its function body so handlers that
+    # still return -EOPNOTSUPP (or lack a live display/framelock backend) are
+    # never promoted to PORTED based on validator coverage alone.
+    handler_bodies: dict[str, str] = {}
+    for m_fn in re.finditer(
+        r"static\s+long\s+(nv_rs_modeset_\w+)\s*\([^)]*\)\s*\{(.*?)\n\}",
+        our_ms,
+        re.S,
+    ):
+        handler_bodies[m_fn.group(1)] = m_fn.group(2)
+
     ported_idxs: set[int] = set()
     for m_case in re.finditer(r"case\s+(NV_RS_KMS_CMD_[A-Z0-9_]+)\s*:\s*return\s+(\w+)\(", our_ms):
         macro, fn_name = m_case.group(1), m_case.group(2)
-        if macro in cmd_macros:
+        body = handler_bodies.get(fn_name, "")
+        if macro in cmd_macros and body and "return -EOPNOTSUPP;" not in body:
             ported_idxs.add(cmd_macros[macro])
 
     # Per-command live FFI + dedicated Rust unit test verification map:
     # a command is marked PORTED only when its live C handler invokes the named
-    # Rust FFI symbol, can reach a stock-compatible success path, AND the
+    # Rust FFI symbol, can reach a real non-stubbed success path, AND the
     # corresponding dedicated unit test exists in nvkms/mod.rs.
-    # (Commands 2 QUERY_DISP and 28 QUERY_FRAMELOCK remain PARTIAL until live
-    # display/framelock enumeration populates non-zero counts.)
+    # Commands 2 (QUERY_DISP), 28 (QUERY_FRAMELOCK), and display/sharing
+    # operations returning -EOPNOTSUPP remain PARTIAL until their live
+    # display/framelock/permissions/FIFO/sharing backends are wired.
     verified_ffi_tests: dict[int, tuple[str, str]] = {
         0: ("nv_rs_nvkms_validate_alloc_device(", "test_alloc_device"),
         1: ("nv_rs_nvkms_validate_free_device(", "test_free_device"),
-        2: ("nv_rs_nvkms_validate_query_disp(", "test_query_disp"),
-        3: ("nv_rs_nvkms_validate_query_connector_static_data(", "test_query_connector_static_data"),
-        4: ("nv_rs_nvkms_validate_query_connector_dynamic_data(", "test_query_connector_dynamic_data"),
-        5: ("nv_rs_nvkms_validate_query_dpy_static_data(", "test_query_dpy_static_data"),
-        6: ("nv_rs_nvkms_validate_query_dpy_dynamic_data(", "test_query_dpy_dynamic_data"),
-        7: ("nv_rs_nvkms_validate_mode_index(", "test_validate_mode_index"),
-        8: ("nv_rs_nvkms_validate_mode(", "test_validate_mode"),
-        9: ("nv_rs_nvkms_validate_set_mode(", "test_set_mode"),
-        10: ("nv_rs_nvkms_validate_set_cursor_image(", "test_set_cursor_image"),
-        11: ("nv_rs_nvkms_validate_move_cursor(", "test_move_cursor"),
-        12: ("nv_rs_nvkms_validate_set_lut(", "test_set_lut"),
-        13: ("nv_rs_nvkms_validate_check_lut_notifier(", "test_check_lut_notifier"),
-        14: ("nv_rs_nvkms_validate_idle_base_channel(", "test_idle_base_channel"),
-        15: ("nv_rs_nvkms_validate_flip(", "test_flip"),
-        16: ("nv_rs_nvkms_validate_declare_dynamic_dpy_interest(", "test_declare_dynamic_dpy_interest"),
         17: ("nv_rs_nvkms_surface_register(", "test_register_surface"),
         18: ("nv_rs_nvkms_surface_unregister(", "test_unregister_surface"),
         19: ("nv_rs_nvkms_surface_grant(", "test_grant_surface"),
         20: ("nv_rs_nvkms_surface_acquire(", "test_acquire_surface"),
         21: ("nv_rs_nvkms_surface_release(", "test_release_surface"),
-        22: ("nv_rs_nvkms_validate_set_dpy_attribute(", "test_set_dpy_attribute"),
-        23: ("nv_rs_nvkms_validate_get_dpy_attribute(", "test_get_dpy_attribute"),
-        24: ("nv_rs_nvkms_validate_get_dpy_attribute_valid_values(", "test_get_dpy_attribute_valid_values"),
-        25: ("nv_rs_nvkms_validate_set_disp_attribute(", "test_set_disp_attribute"),
-        26: ("nv_rs_nvkms_validate_get_disp_attribute(", "test_get_disp_attribute"),
-        27: ("nv_rs_nvkms_validate_get_disp_attribute_valid_values(", "test_get_disp_attribute_valid_values"),
-        28: ("nv_rs_nvkms_validate_query_framelock(", "test_query_framelock"),
-        29: ("nv_rs_nvkms_validate_set_framelock_attribute(", "test_set_framelock_attribute"),
-        30: ("nv_rs_nvkms_validate_get_framelock_attribute(", "test_get_framelock_attribute"),
-        31: ("nv_rs_nvkms_validate_get_framelock_attribute_valid_values(", "test_get_framelock_attribute_valid_values"),
         32: ("nv_rs_nvkms_validate_get_next_event(", "test_get_next_event"),
         33: ("nv_rs_nvkms_validate_event_interest(", "test_declare_event_interest"),
         34: ("nv_rs_nvkms_validate_clear_unicast_event(", "test_clear_unicast_event"),
-        35: ("nv_rs_nvkms_validate_get_3dvision_dongle_param_bytes(", "test_get_3dvision_dongle_param_bytes"),
-        36: ("nv_rs_nvkms_validate_set_3dvision_aegis_params(", "test_set_3dvision_aegis_params"),
-        37: ("nv_rs_nvkms_validate_set_layer_position(", "test_set_layer_position"),
         38: ("nv_rs_nvkms_ownership_grab(", "test_grab_ownership"),
         39: ("nv_rs_nvkms_ownership_release(", "test_release_ownership"),
-        40: ("nv_rs_nvkms_validate_grant_permissions(", "test_grant_permissions"),
-        41: ("nv_rs_nvkms_validate_acquire_permissions(", "test_acquire_permissions"),
-        42: ("nv_rs_nvkms_validate_revoke_permissions(", "test_revoke_permissions"),
-        43: ("nv_rs_nvkms_validate_query_dpy_crc32(", "test_query_dpy_crc32"),
-        44: ("nv_rs_nvkms_validate_register_deferred_request_fifo(", "test_register_deferred_request_fifo"),
-        45: ("nv_rs_nvkms_validate_unregister_deferred_request_fifo(", "test_unregister_deferred_request_fifo"),
         46: ("nv_rs_nvkms_validate_alloc_swap_group(", "test_alloc_swap_group"),
         47: ("nv_rs_nvkms_validate_free_swap_group(", "test_free_swap_group"),
         48: ("nv_rs_nvkms_validate_join_swap_group(", "test_join_swap_group"),
         49: ("nv_rs_nvkms_validate_leave_swap_group(", "test_leave_swap_group"),
         50: ("nv_rs_nvkms_validate_set_swap_group_clip_list(", "test_set_swap_group_clip_list"),
-        51: ("nv_rs_nvkms_validate_grant_swap_group(", "test_grant_swap_group"),
-        52: ("nv_rs_nvkms_validate_acquire_swap_group(", "test_acquire_swap_group"),
-        53: ("nv_rs_nvkms_validate_release_swap_group(", "test_release_swap_group"),
-        54: ("nv_rs_nvkms_validate_switch_mux(", "test_switch_mux"),
-        55: ("nv_rs_nvkms_validate_get_mux_state(", "test_get_mux_state"),
-        56: ("nv_rs_nvkms_validate_enable_vblank_sync_object(", "test_enable_vblank_sync_object"),
-        57: ("nv_rs_nvkms_validate_disable_vblank_sync_object(", "test_disable_vblank_sync_object"),
-        58: ("nv_rs_nvkms_validate_notify_vblank(", "test_notify_vblank"),
-        59: ("nv_rs_nvkms_validate_set_fliplock_group(", "test_set_fliplock_group"),
-        60: ("nv_rs_nvkms_validate_enable_vblank_sem_control(", "test_enable_vblank_sem_control"),
-        61: ("nv_rs_nvkms_validate_disable_vblank_sem_control(", "test_disable_vblank_sem_control"),
-        62: ("nv_rs_nvkms_validate_accel_vblank_sem_controls(", "test_accel_vblank_sem_controls"),
-        63: ("nv_rs_nvkms_validate_580_cmd_63(", "test_580_cmd_63"),
-        64: ("nv_rs_nvkms_validate_580_cmd_64(", "test_580_cmd_64"),
         65: ("nv_rs_nvkms_validate_fbcon_disabled_userspace(", "test_fbcon_disabled_userspace"),
     }
 

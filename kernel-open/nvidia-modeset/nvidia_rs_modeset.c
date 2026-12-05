@@ -2528,10 +2528,8 @@ struct nv_rs_kms_device_slot {
 
 struct nv_rs_kms_swap_group_slot {
 	bool in_use;
-	bool joined;
 	u32 device_handle;
 	u32 swap_group_handle;
-	u32 clip_rect_count;
 };
 
 struct nv_rs_kms_surface_backing {
@@ -2609,10 +2607,8 @@ static void nv_rs_modeset_clear_swap_groups_locked(struct nv_rs_modeset_file *f,
 		if (f->swap_groups[j].in_use &&
 		    f->swap_groups[j].device_handle == device_handle) {
 			f->swap_groups[j].in_use = false;
-			f->swap_groups[j].joined = false;
 			f->swap_groups[j].device_handle = 0;
 			f->swap_groups[j].swap_group_handle = 0;
-			f->swap_groups[j].clip_rect_count = 0;
 		}
 	}
 }
@@ -3174,8 +3170,6 @@ static long nv_rs_modeset_clear_unicast_event(const struct nv_rs_kms_ioctl_param
 {
 	s32 event_fd = -1;
 	struct file *filp;
-	struct nv_rs_modeset_file *target;
-	u32 zero = 0;
 	int rc;
 
 	if (!p->address || p->size != NV_RS_KMS_SIMPLE_8B_SIZE)
@@ -3193,14 +3187,9 @@ static long nv_rs_modeset_clear_unicast_event(const struct nv_rs_kms_ioctl_param
 		fput(filp);
 		return -EINVAL;
 	}
-	target = filp->private_data;
-	mutex_lock(&target->lock);
-	target->unicast_event_pending = false;
-	mutex_unlock(&target->lock);
 	fput(filp);
-	if (copy_to_user((u8 __user *)(uintptr_t)p->address + 4u, &zero, sizeof(zero)))
-		return -EFAULT;
-	return 0;
+	/* Unicast event endpoint registration is not yet wired; never report an unapplied clear. */
+	return -EOPNOTSUPP;
 }
 
 static long nv_rs_modeset_fbcon_disabled(struct nv_rs_modeset_file *f,
@@ -3314,10 +3303,8 @@ static long nv_rs_modeset_alloc_swap_group(struct nv_rs_modeset_file *f,
 	if (f->next_swap_group_handle == 0)
 		f->next_swap_group_handle = 1;
 	slot->in_use = true;
-	slot->joined = false;
 	slot->device_handle = req[0];
 	slot->swap_group_handle = sg_handle;
-	slot->clip_rect_count = 0;
 	mutex_unlock(&f->lock);
 	mutex_unlock(&nv_rs_modeset_owner_lock);
 
@@ -3370,10 +3357,8 @@ static long nv_rs_modeset_free_swap_group(struct nv_rs_modeset_file *f,
 		    f->swap_groups[i].device_handle == req[0] &&
 		    f->swap_groups[i].swap_group_handle == req[1]) {
 			f->swap_groups[i].in_use = false;
-			f->swap_groups[i].joined = false;
 			f->swap_groups[i].device_handle = 0;
 			f->swap_groups[i].swap_group_handle = 0;
-			f->swap_groups[i].clip_rect_count = 0;
 			found = true;
 			break;
 		}
@@ -3648,7 +3633,6 @@ static long nv_rs_modeset_join_swap_group(struct nv_rs_modeset_file *f,
 					  const struct nv_rs_kms_ioctl_params *p)
 {
 	u32 req[2] = { 0, 0 }; /* deviceHandle, swapGroupHandle */
-	u32 zero = 0;
 	u32 i;
 	bool found = false;
 	int rc;
@@ -3666,7 +3650,6 @@ static long nv_rs_modeset_join_swap_group(struct nv_rs_modeset_file *f,
 			if (f->swap_groups[i].in_use &&
 			    f->swap_groups[i].device_handle == req[0] &&
 			    f->swap_groups[i].swap_group_handle == req[1]) {
-				f->swap_groups[i].joined = true;
 				found = true;
 				break;
 			}
@@ -3675,16 +3658,14 @@ static long nv_rs_modeset_join_swap_group(struct nv_rs_modeset_file *f,
 	mutex_unlock(&f->lock);
 	if (!found)
 		return -EINVAL;
-	if (copy_to_user((u8 __user *)(uintptr_t)p->address + 2564u, &zero, sizeof(zero)))
-		return -EFAULT;
-	return 0;
+	/* Deferred request FIFO membership backend is not yet wired; never report an unapplied join. */
+	return -EOPNOTSUPP;
 }
 
 static long nv_rs_modeset_leave_swap_group(struct nv_rs_modeset_file *f,
 					   const struct nv_rs_kms_ioctl_params *p)
 {
 	u32 req[2] = { 0, 0 };
-	u32 zero = 0;
 	u32 i;
 	bool found = false;
 	int rc;
@@ -3702,7 +3683,6 @@ static long nv_rs_modeset_leave_swap_group(struct nv_rs_modeset_file *f,
 			if (f->swap_groups[i].in_use &&
 			    f->swap_groups[i].device_handle == req[0] &&
 			    f->swap_groups[i].swap_group_handle == req[1]) {
-				f->swap_groups[i].joined = false;
 				found = true;
 				break;
 			}
@@ -3711,16 +3691,14 @@ static long nv_rs_modeset_leave_swap_group(struct nv_rs_modeset_file *f,
 	mutex_unlock(&f->lock);
 	if (!found)
 		return -EINVAL;
-	if (copy_to_user((u8 __user *)(uintptr_t)p->address + 1028u, &zero, sizeof(zero)))
-		return -EFAULT;
-	return 0;
+	/* Deferred request FIFO membership backend is not yet wired; never report an unapplied leave. */
+	return -EOPNOTSUPP;
 }
 
 static long nv_rs_modeset_set_swap_group_clip_list(struct nv_rs_modeset_file *f,
 						   const struct nv_rs_kms_ioctl_params *p)
 {
 	u32 req[3] = { 0, 0, 0 }; /* deviceHandle, swapGroupHandle, nClipRects */
-	u32 zero = 0;
 	u32 i;
 	bool found = false;
 	int rc;
@@ -3739,7 +3717,6 @@ static long nv_rs_modeset_set_swap_group_clip_list(struct nv_rs_modeset_file *f,
 			if (f->swap_groups[i].in_use &&
 			    f->swap_groups[i].device_handle == req[0] &&
 			    f->swap_groups[i].swap_group_handle == req[1]) {
-				f->swap_groups[i].clip_rect_count = req[2];
 				found = true;
 				break;
 			}
@@ -3748,9 +3725,8 @@ static long nv_rs_modeset_set_swap_group_clip_list(struct nv_rs_modeset_file *f,
 	mutex_unlock(&f->lock);
 	if (!found)
 		return -EINVAL;
-	if (copy_to_user((u8 __user *)(uintptr_t)p->address + 28u, &zero, sizeof(zero)))
-		return -EFAULT;
-	return 0;
+	/* Swap-group clip rectangle enforcement is not yet wired; never report an unapplied clip list. */
+	return -EOPNOTSUPP;
 }
 
 static long nv_rs_modeset_enable_vblank_sync_object(struct nv_rs_modeset_file *f,

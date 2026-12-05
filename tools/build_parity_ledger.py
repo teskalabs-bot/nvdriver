@@ -605,14 +605,10 @@ def audit_nvkms(stock_dir: pathlib.Path, open_gpu_root: pathlib.Path) -> list[di
         21: ("nv_rs_nvkms_surface_release(", "test_release_surface"),
         32: ("nv_rs_nvkms_validate_get_next_event(", "test_get_next_event"),
         33: ("nv_rs_nvkms_validate_event_interest(", "test_declare_event_interest"),
-        34: ("nv_rs_nvkms_validate_clear_unicast_event(", "test_clear_unicast_event"),
         38: ("nv_rs_nvkms_ownership_grab(", "test_grab_ownership"),
         39: ("nv_rs_nvkms_ownership_release(", "test_release_ownership"),
         46: ("nv_rs_nvkms_validate_alloc_swap_group(", "test_alloc_swap_group"),
         47: ("nv_rs_nvkms_validate_free_swap_group(", "test_free_swap_group"),
-        48: ("nv_rs_nvkms_validate_join_swap_group(", "test_join_swap_group"),
-        49: ("nv_rs_nvkms_validate_leave_swap_group(", "test_leave_swap_group"),
-        50: ("nv_rs_nvkms_validate_set_swap_group_clip_list(", "test_set_swap_group_clip_list"),
         65: ("nv_rs_nvkms_validate_fbcon_disabled_userspace(", "test_fbcon_disabled_userspace"),
     }
 
